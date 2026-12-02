@@ -146,6 +146,10 @@ func New(cfg *config.Config, h *handlers.Handlers, oidcHandler *auth.OIDCHandler
 	r.Group(func(r chi.Router) {
 		r.Use(auth.RequireAuth(cfg))
 		r.Use(mw.RequireMutationHeader)
+		// /upload and /{id}/annotate carry whole images, so cap the time a
+		// client may take to send the body here rather than with a
+		// server-wide read timeout that would also govern the headers.
+		r.Use(mw.LimitBodyReadTime(mw.BodyReadTimeout))
 
 		// /upload accepts multipart/form-data (a CORS "simple" content type
 		// that is not preflighted), so the server must verify the Origin

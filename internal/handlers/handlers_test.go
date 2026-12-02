@@ -205,6 +205,24 @@ func TestUpload_OversizedBody_Returns413(t *testing.T) {
 	}
 }
 
+// errReader fails every read with err, standing in for a request body whose
+// connection hit its read deadline.
+type errReader struct{ err error }
+
+func (e errReader) Read([]byte) (int, error) { return 0, e.err }
+
+func TestUpload_BodyReadDeadline_Returns408(t *testing.T) {
+	h, _, _ := newHandlers(t)
+
+	req := httptest.NewRequest(http.MethodPost, "/upload", errReader{err: os.ErrDeadlineExceeded})
+	req.Header.Set("Content-Type", "multipart/form-data; boundary=b")
+
+	rr := executeAs(t, h.Upload, req, "alice@example.com")
+	if rr.Code != http.StatusRequestTimeout {
+		t.Errorf("expected 408 for a body that hit its read deadline, got %d; body: %s", rr.Code, rr.Body.String())
+	}
+}
+
 func TestUpload_ValidPNG_Returns200WithRedirectURL(t *testing.T) {
 	h, _, _ := newHandlers(t)
 	pngData := makePNG(t, 100, 100)

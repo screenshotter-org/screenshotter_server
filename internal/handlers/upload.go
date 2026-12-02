@@ -8,6 +8,7 @@ import (
 	"math"
 	"math/big"
 	"net/http"
+	"os"
 	"strconv"
 
 	"github.com/screenshotter-org/screenshotter_server/internal/auth"
@@ -42,6 +43,13 @@ func (h *Handlers) Upload(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
 
 	if err := r.ParseMultipartForm(maxBytes); err != nil {
+		// A read deadline that fires mid-body (see LimitBodyReadTime) arrives
+		// here as a read error, the same as a body over maxBytes. Report the
+		// two apart so a slow upload does not read as an oversized one.
+		if errors.Is(err, os.ErrDeadlineExceeded) {
+			httputil.WriteJSONError(w, http.StatusRequestTimeout, "upload timed out")
+			return
+		}
 		httputil.WriteJSONError(w, http.StatusRequestEntityTooLarge, "upload too large or malformed")
 		return
 	}

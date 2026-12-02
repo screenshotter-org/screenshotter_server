@@ -83,11 +83,18 @@ func run(configPath string) error {
 	httpHandler := server.New(cfg, h, oidcHandler, logger)
 
 	srv := &http.Server{
-		Addr:         cfg.ListenAddr,
-		Handler:      httpHandler,
-		ReadTimeout:  15 * time.Second,
-		WriteTimeout: 60 * time.Second,
-		IdleTimeout:  120 * time.Second,
+		Addr:    cfg.ListenAddr,
+		Handler: httpHandler,
+		// ReadHeaderTimeout bounds how long a client may take to send the
+		// request headers. ReadTimeout stays unset: it covers the body too, so
+		// a deadline worth setting for headers cuts a large upload off
+		// mid-body on a slow connection, and the upload handler reports that as
+		// "upload too large or malformed". server.max_upload_mb caps the size,
+		// and the LimitBodyReadTime middleware caps how long a client may take
+		// to send it.
+		ReadHeaderTimeout: 15 * time.Second,
+		WriteTimeout:      60 * time.Second,
+		IdleTimeout:       120 * time.Second,
 	}
 
 	logger.Info("starting server",
