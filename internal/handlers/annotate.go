@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"os"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/screenshotter-org/screenshotter_server/internal/auth"
@@ -40,6 +41,12 @@ func (h *Handlers) Annotate(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
 
 	if err := h.storage.Save(id, r.Body); err != nil {
+		// The server's ReadTimeout firing mid-body surfaces here as a read
+		// error wrapped by storage.Save.
+		if errors.Is(err, os.ErrDeadlineExceeded) {
+			httputil.WriteJSONError(w, http.StatusRequestTimeout, "upload timed out")
+			return
+		}
 		if errors.Is(err, storage.ErrNotPNG) {
 			httputil.WriteJSONError(w, http.StatusBadRequest, "uploaded file is not a valid PNG image")
 			return

@@ -217,6 +217,61 @@ func TestLoad_Defaults(t *testing.T) {
 	if len(cfg.OIDC.Scopes) == 0 || cfg.OIDC.Scopes[0] != "openid" {
 		t.Errorf("expected default oidc scopes to start with openid, got %v", cfg.OIDC.Scopes)
 	}
+	if cfg.HTTP.ReadHeaderTimeout.Duration != 15*time.Second {
+		t.Errorf("expected default read_header_timeout 15s, got %v", cfg.HTTP.ReadHeaderTimeout.Duration)
+	}
+	if cfg.HTTP.WriteTimeout.Duration != time.Minute {
+		t.Errorf("expected default write_timeout 1m, got %v", cfg.HTTP.WriteTimeout.Duration)
+	}
+	if cfg.HTTP.IdleTimeout.Duration != 2*time.Minute {
+		t.Errorf("expected default idle_timeout 2m, got %v", cfg.HTTP.IdleTimeout.Duration)
+	}
+	if cfg.HTTP.ReadTimeout.Duration != 90*time.Second {
+		t.Errorf("expected default read_timeout 90s, got %v", cfg.HTTP.ReadTimeout.Duration)
+	}
+}
+
+func TestLoad_HTTPTimeoutsCustom(t *testing.T) {
+	toml := validBase() + `
+[http]
+read_header_timeout = "30s"
+read_timeout        = "10m"
+write_timeout       = "90s"
+idle_timeout        = "3m"
+`
+	path := writeConfig(t, toml)
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if cfg.HTTP.ReadHeaderTimeout.Duration != 30*time.Second {
+		t.Errorf("expected read_header_timeout 30s, got %v", cfg.HTTP.ReadHeaderTimeout.Duration)
+	}
+	if cfg.HTTP.WriteTimeout.Duration != 90*time.Second {
+		t.Errorf("expected write_timeout 90s, got %v", cfg.HTTP.WriteTimeout.Duration)
+	}
+	if cfg.HTTP.IdleTimeout.Duration != 3*time.Minute {
+		t.Errorf("expected idle_timeout 3m, got %v", cfg.HTTP.IdleTimeout.Duration)
+	}
+	if cfg.HTTP.ReadTimeout.Duration != 10*time.Minute {
+		t.Errorf("expected read_timeout 10m, got %v", cfg.HTTP.ReadTimeout.Duration)
+	}
+}
+
+func TestLoad_HTTPTimeoutNotPositive(t *testing.T) {
+	for key, value := range map[string]string{
+		"read_header_timeout": "0s",
+		"read_timeout":        "-5m",
+		"write_timeout":       "0s",
+		"idle_timeout":        "0m",
+	} {
+		toml := validBase() + "\n[http]\n" + key + " = \"" + value + "\"\n"
+		path := writeConfig(t, toml)
+		_, err := Load(path)
+		if err == nil || !strings.Contains(err.Error(), "http."+key) {
+			t.Errorf("expected http.%s error for %q, got: %v", key, value, err)
+		}
+	}
 }
 
 func TestLoad_FileNotFound(t *testing.T) {

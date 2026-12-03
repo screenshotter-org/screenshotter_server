@@ -121,6 +121,25 @@ type ServerConfig struct {
 	RequireAuthToView bool `toml:"require_auth_to_view"`
 }
 
+// HTTPConfig holds the HTTP server's timeouts. Each is a duration string like
+// "15s" or "90s" and must be positive.
+type HTTPConfig struct {
+	// ReadHeaderTimeout bounds how long a client may take to send the request
+	// headers, protecting against slowloris. Default: 15s.
+	ReadHeaderTimeout TOMLDuration `toml:"read_header_timeout"`
+	// ReadTimeout bounds the whole request, body included, counted from the
+	// start of the request read. A deadline that fires mid-body is reported
+	// by the upload handlers as 408 "upload timed out"; server.max_upload_mb
+	// caps the size separately. Default: 90s.
+	ReadTimeout TOMLDuration `toml:"read_timeout"`
+	// WriteTimeout bounds how long the server may take to answer a request,
+	// counted from the end of the request headers. Default: 60s.
+	WriteTimeout TOMLDuration `toml:"write_timeout"`
+	// IdleTimeout bounds how long a keep-alive connection may sit idle between
+	// requests. Default: 120s.
+	IdleTimeout TOMLDuration `toml:"idle_timeout"`
+}
+
 // SessionConfig controls session cookie lifetime and silent renewal behaviour.
 type SessionConfig struct {
 	// TTL is the hard expiry of an issued session JWT. Default: 168h (7 days).
@@ -233,6 +252,9 @@ type Config struct {
 
 	// Server holds screenshotter-specific server filesystem settings.
 	Server ServerConfig `toml:"server"`
+
+	// HTTP holds the HTTP server's timeout settings.
+	HTTP HTTPConfig `toml:"http"`
 
 	// Session holds session cookie settings.
 	Session SessionConfig `toml:"session"`
@@ -347,6 +369,12 @@ func defaults() *Config {
 		Title:      "Screenshotter",
 		LogLevel:   "info",
 		Server:     ServerConfig{MaxUploadMB: 4},
+		HTTP: HTTPConfig{
+			ReadHeaderTimeout: TOMLDuration{15 * time.Second},
+			ReadTimeout:       TOMLDuration{90 * time.Second},
+			WriteTimeout:      TOMLDuration{60 * time.Second},
+			IdleTimeout:       TOMLDuration{120 * time.Second},
+		},
 		Session: SessionConfig{
 			TTL:          TOMLDuration{7 * 24 * time.Hour},
 			RenewalDelay: TOMLDuration{time.Hour},
@@ -474,6 +502,20 @@ func validate(c *Config) error {
 	}
 	if c.Server.MaxUploadMB <= 0 {
 		return errors.New("server.max_upload_mb must be positive")
+	}
+
+	// http timeouts
+	if c.HTTP.ReadHeaderTimeout.Duration <= 0 {
+		return errors.New("http.read_header_timeout must be positive")
+	}
+	if c.HTTP.ReadTimeout.Duration <= 0 {
+		return errors.New("http.read_timeout must be positive")
+	}
+	if c.HTTP.WriteTimeout.Duration <= 0 {
+		return errors.New("http.write_timeout must be positive")
+	}
+	if c.HTTP.IdleTimeout.Duration <= 0 {
+		return errors.New("http.idle_timeout must be positive")
 	}
 
 	// db

@@ -50,6 +50,27 @@ canonical_address = "https://screenshots.example.com"
 # source_url_schemes = ["http", "https"]
 
 # ---------------------------------------------------------------------------
+# HTTP timeouts
+# ---------------------------------------------------------------------------
+
+[http]
+# How long a client may take to send the request headers. Default: "15s".
+# read_header_timeout = "15s"
+
+# How long the whole request — headers and body together — may take, counted
+# from the start of the request. A body that outlives the deadline is answered
+# with 408 "upload timed out". Default: "90s".
+# read_timeout = "90s"
+
+# How long the server may take to answer a request, counted from the end of
+# the request headers. Default: "60s".
+# write_timeout = "60s"
+
+# How long a keep-alive connection may sit idle between requests.
+# Default: "120s".
+# idle_timeout = "120s"
+
+# ---------------------------------------------------------------------------
 # Server (storage & upload limits)
 # ---------------------------------------------------------------------------
 

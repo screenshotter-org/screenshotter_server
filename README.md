@@ -200,6 +200,15 @@ groups header.
 - **`server.require_auth_to_view`** — When `true`, viewing images requires an
   authenticated session. Default: `false` (anyone with the image ID can view
   it).
+- **`http.read_header_timeout`** — How long a client may take to send the
+  request headers. Default: `15s`.
+- **`http.read_timeout`** — How long the whole request, headers and body
+  together, may take; a body that outlives the deadline is answered with
+  `408 upload timed out`. Default: `90s`.
+- **`http.write_timeout`** — How long the server may take to answer a request,
+  counted from the end of the request headers. Default: `60s`.
+- **`http.idle_timeout`** — How long a keep-alive connection may sit idle
+  between requests. Default: `120s`.
 - **`id.length`** — Length of the random alphanumeric image ID. Default: `8`,
   minimum: `4`.
 - **`session.ttl`** — Hard session expiry. Default: `168h` (7 days).

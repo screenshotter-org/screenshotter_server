@@ -83,11 +83,17 @@ func run(configPath string) error {
 	httpHandler := server.New(cfg, h, oidcHandler, logger)
 
 	srv := &http.Server{
-		Addr:         cfg.ListenAddr,
-		Handler:      httpHandler,
-		ReadTimeout:  15 * time.Second,
-		WriteTimeout: 60 * time.Second,
-		IdleTimeout:  120 * time.Second,
+		Addr:    cfg.ListenAddr,
+		Handler: httpHandler,
+		// ReadHeaderTimeout bounds how long a client may take to send the
+		// request headers, protecting against slowloris. ReadTimeout bounds the
+		// whole request, body included, counted from the start of the request;
+		// a deadline that fires mid-body is reported by the upload handlers as
+		// "408 upload timed out". server.max_upload_mb caps the size separately.
+		ReadHeaderTimeout: cfg.HTTP.ReadHeaderTimeout.Duration,
+		ReadTimeout:       cfg.HTTP.ReadTimeout.Duration,
+		WriteTimeout:      cfg.HTTP.WriteTimeout.Duration,
+		IdleTimeout:       cfg.HTTP.IdleTimeout.Duration,
 	}
 
 	logger.Info("starting server",
